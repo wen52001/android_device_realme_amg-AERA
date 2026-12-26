@@ -13,7 +13,7 @@ jobs:
     run: |
      export DEBIAN_FRONTEND=noninteractive
      sudo apt-get update -qq
-     sudo apt-get install -y --no-install-recommends repo git-core flex bison build-essential zip curl zlib1g-dev libncurses5 libssl-dev libxml2-utils xsltproc unzip python3 lz4 zstd ccache zram-tools liblz4-tool schedtool
+     sudo apt-get install -y --no-install-recommends repo git-core flex bison build-essential zip curl zlib1g-dev libncurses-dev libssl-dev libxml2-utils xsltproc unzip python3 lz4 zstd ccache zram-tools liblz4-tool schedtool
      ccache -M 5G
   - name: Unpack device tree
     run: |
