@@ -1,0 +1,46 @@
+name: AERA amg
+on: workflow_dispatch
+jobs:
+ build:
+  runs-on: ubuntu-24.04
+  timeout-minutes: 360
+  permissions: {contents: write}
+  steps:
+  - uses: actions/checkout@v4
+  - uses: easimon/maximize-build-space@master
+    with: {root-reserve-mb: 4096, swap-size-mb: 4096, remove-android: 'true', remove-dotnet: 'true'}
+  - name: Deps
+    run: |
+     export DEBIAN_FRONTEND=noninteractive
+     sudo apt-get update -qq
+     sudo apt-get install -y --no-install-recommends repo git-core flex bison build-essential zip curl zlib1g-dev libncurses5 libssl-dev libxml2-utils xsltproc unzip python3 lz4 zstd ccache zram-tools liblz4-tool schedtool
+     ccache -M 5G
+  - name: Unpack device tree
+    run: |
+     mkdir -p /tmp/parts
+     for f in amg-part-*.zip; do unzip -qo "$f" -d /tmp/parts; done
+     cd /tmp/parts
+     find . -name '*.part*' | sed 's/\.part[0-9]*$//' | sort -u | while read b; do cat "$b".part* > "$b.x"; mv "$b.x" "$b"; done
+     find . -name '*.part*' -delete
+  - name: Sync AERA
+    run: |
+     mkdir -p ~/aera && cd ~/aera
+     repo init -u https://github.com/AERA-Recovery/android_manifest.git -b aera-16.0 --depth=1
+     repo sync -c --force-sync --no-clone-bundle --no-tags -j4
+  - name: Build
+    run: |
+     mkdir -p ~/aera/device/realme
+     cp -a /tmp/parts/aera_amg/device/realme/amg ~/aera/device/realme/
+     cd ~/aera
+     source build/envsetup.sh
+     export USE_CCACHE=1 CCACHE_EXEC=$(command -v ccache) CCACHE_DIR="$HOME/.ccache" ALLOW_MISSING_DEPENDENCIES=true
+     lunch twrp_amg-bp2a-eng
+     mka adbd recoveryimage
+     D=$(date +%Y%m%d)
+     cp out/target/product/amg/recovery.img "AERA-${D}-realme-gt8-amg.img"
+     sha256sum "AERA-${D}-realme-gt8-amg.img" > "AERA-${D}-realme-gt8-amg.img.sha256"
+     echo "D=$D" >> "$GITHUB_ENV"
+  - uses: actions/upload-artifact@v4
+    with:
+      name: AERA-realme-gt8-amg-${{ env.D }}
+      path: AERA-*-realme-gt8-amg.img*
